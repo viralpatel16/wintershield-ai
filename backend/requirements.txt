@@ -1,0 +1,12 @@
+
+fastapi
+uvicorn[standard]
+httpx
+pandas
+numpy
+pydantic
+python-dotenv
+boto3
+mangum
+pytest
+strands-agents[ollama]==1.70.0

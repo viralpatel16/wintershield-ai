@@ -2,7 +2,8 @@
 __pycache__/
 *.py[codz]
 *$py.class
-
+*.pyc
+.pytest_cache/
 # C extensions
 *.so
 
@@ -221,3 +222,30 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Virtual environments
+.venv/
+venv/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Frontend
+node_modules/
+dist/
+
+# IDE
+.vscode/
+.idea/
+
+# AWS build files
+.aws-sam/
+
+# Logs
+*.log
+
+#os
+.DS_Store
+Thumbs.db
