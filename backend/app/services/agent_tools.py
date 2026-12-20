@@ -25,7 +25,12 @@ async def resolve_city(city):
         if location["name"].lower() == city.strip().lower()
     ]
 
-    candidates = exact_matches or locations
+    if not exact_matches:
+        raise ValueError(
+        f"No exact city match found: {city}"
+    )
+
+    candidates = exact_matches
 
     return max(
         candidates,
@@ -214,6 +219,7 @@ def compare_city_conditions(
             {
                 "rank": item["rank"],
                 "location": item["location"]["name"],
+                "timezone": item["timezone"],
                 "comparison_score": item["comparison_score"],
                 "average_suitability": item["average_suitability"],
                 "recommended_hours_percentage": (

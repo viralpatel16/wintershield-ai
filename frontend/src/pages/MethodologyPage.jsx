@@ -1,0 +1,699 @@
+import {
+  ShieldCheck,
+  Database,
+  Calculator,
+  Activity,
+  GitCompareArrows,
+  Bot,
+  AlertTriangle,
+  Layers,
+  ExternalLink
+} from "lucide-react";
+
+const RISK_WEIGHTS = [
+  { name: "Air Quality", weight: 35 },
+  { name: "Visibility", weight: 25 },
+  { name: "Temperature", weight: 15 },
+  { name: "Wind Speed", weight: 10 },
+  { name: "Precipitation", weight: 10 },
+  { name: "Humidity", weight: 5 }
+];
+
+const RISK_LEVELS = [
+  { name: "Low", range: "0 – <20", color: "#22c55e" },
+  { name: "Moderate", range: "20 – <40", color: "#eab308" },
+  { name: "High", range: "40 – <60", color: "#f97316" },
+  { name: "Very High", range: "60 – <80", color: "#ef4444" },
+  { name: "Extreme", range: "80 – 100", color: "#a855f7" }
+];
+
+const SUITABILITY_LEVELS = [
+  {
+    name: "Highly Suitable",
+    range: "80 – 100",
+    color: "#22c55e"
+  },
+  {
+    name: "Suitable with Caution",
+    range: "60 – <80",
+    color: "#eab308"
+  },
+  {
+    name: "Less Suitable",
+    range: "40 – <60",
+    color: "#f97316"
+  },
+  {
+    name: "Not Recommended",
+    range: "0 – <40",
+    color: "#ef4444"
+  }
+];
+
+const ACTIVITY_WEIGHTS = [
+  {
+    name: "Walking",
+    weights: [40, 15, 20, 5, 10, 10]
+  },
+  {
+    name: "Running",
+    weights: [50, 10, 20, 5, 5, 10]
+  },
+  {
+    name: "Cycling",
+    weights: [35, 30, 10, 15, 5, 5]
+  },
+  {
+    name: "Cricket",
+    weights: [30, 20, 15, 10, 20, 5]
+  },
+  {
+    name: "Travel",
+    weights: [15, 45, 5, 15, 15, 5]
+  }
+];
+
+const PIPELINE = [
+  {
+    title: "Location Resolution",
+    description:
+      "Resolve selected Indian cities into geographic coordinates."
+  },
+  {
+    title: "Environmental Data Collection",
+    description:
+      "Retrieve weather and air quality forecasts from Open-Meteo."
+  },
+  {
+    title: "Validation & Preprocessing",
+    description:
+      "Validate ranges, handle missing values and align hourly timestamps."
+  },
+  {
+    title: "Environmental Risk Engine",
+    description:
+      "Calculate weighted risk scores and apply hazard overrides."
+  },
+  {
+    title: "Activity Intelligence",
+    description:
+      "Generate activity-specific suitability scores and forecast windows."
+  },
+  {
+    title: "Location Comparison",
+    description:
+      "Rank cities using shared forecast timestamps and comparable metrics."
+  },
+  {
+    title: "AWS Strands AI Assistant",
+    description:
+      "Use agent tools to retrieve analytical results and explain them in natural language."
+  }
+];
+
+const AWS_TOOLS = [
+  {
+    name: "find_location",
+    description: "Resolve Indian city coordinates."
+  },
+  {
+    name: "get_environment_conditions",
+    description: "Retrieve environmental conditions and risk analysis."
+  },
+  {
+    name: "plan_activity",
+    description: "Identify favourable upcoming activity windows."
+  },
+  {
+    name: "compare_city_conditions",
+    description: "Compare environmental suitability across cities."
+  }
+];
+
+function Section({ icon: Icon, title, children }) {
+  return (
+    <div className="glass-panel space-y-5 p-5 sm:p-6">
+      <div className="flex items-center gap-3">
+        <Icon size={23} className="text-sky-400" />
+
+        <h2 className="text-lg font-semibold text-white">
+          {title}
+        </h2>
+      </div>
+
+      {children}
+    </div>
+  );
+}
+
+function LevelGrid({ levels }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      {levels.map((level) => (
+        <div
+          key={level.name}
+          className="rounded-xl border border-slate-700 p-4"
+        >
+          <div
+            className="mb-3 h-1.5 rounded-full"
+            style={{ backgroundColor: level.color }}
+          />
+
+          <p
+            className="text-sm font-semibold"
+            style={{ color: level.color }}
+          >
+            {level.name}
+          </p>
+
+          <p className="mt-2 text-sm text-slate-400">
+            {level.range}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function MethodologyPage() {
+  return (
+    <section className="space-y-6">
+
+      {/* Header */}
+
+      <div>
+        <h1 className="text-2xl font-bold text-white sm:text-3xl">
+          Methodology & Explainability
+        </h1>
+
+        <p className="mt-2 text-sm text-slate-400">
+          Understand the data, analytical models and AI
+          architecture behind WinterShield AI.
+        </p>
+      </div>
+
+      {/* Project Philosophy */}
+
+      <Section
+        icon={ShieldCheck}
+        title="Transparent Environmental Intelligence"
+      >
+        <p className="text-sm leading-relaxed text-slate-400">
+          WinterShield AI combines environmental forecasts,
+          deterministic analytical models and agentic AI
+          to support informed winter activity decisions.
+          Numerical scores are calculated by the backend
+          rather than generated by the language model.
+        </p>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[
+            "Data-driven decisions",
+            "Explainable scoring",
+            "Tool-grounded AI"
+          ].map((item) => (
+            <div
+              key={item}
+              className="rounded-xl border border-sky-500/20
+              bg-sky-500/5 p-4 text-center text-sm
+              font-medium text-sky-400"
+            >
+              {item}
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* Data Sources */}
+
+      <Section icon={Database} title="Data Sources">
+
+        <div className="grid gap-4 lg:grid-cols-3">
+
+          {[
+            {
+              title: "Weather API",
+              description:
+                "Temperature, apparent temperature, humidity, wind, visibility and precipitation forecasts.",
+              url: "https://open-meteo.com/en/docs"
+            },
+            {
+              title: "Air Quality API",
+              description:
+                "US AQI, PM2.5, PM10 and additional atmospheric pollutant estimates.",
+              url: "https://open-meteo.com/en/docs/air-quality-api"
+            },
+            {
+              title: "Geocoding API",
+              description:
+                "Location search, coordinates, administrative regions and timezones.",
+              url: "https://open-meteo.com/en/docs/geocoding-api"
+            }
+          ].map((source) => (
+            <div
+              key={source.title}
+              className="rounded-xl border border-slate-700 p-5"
+            >
+              <h3 className="font-semibold text-white">
+                {source.title}
+              </h3>
+
+              <p className="mt-2 text-xs text-sky-400">
+                Open-Meteo
+              </p>
+
+              <p className="mt-3 text-sm leading-relaxed text-slate-400">
+                {source.description}
+              </p>
+
+              <a
+                href={source.url}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-4 inline-flex items-center
+                gap-2 text-xs text-sky-400 hover:underline"
+              >
+                API Documentation
+                <ExternalLink size={13} />
+              </a>
+            </div>
+          ))}
+
+        </div>
+
+        <p className="text-xs text-slate-500">
+          Environmental values are model-based estimates,
+          not necessarily direct measurements from local sensors.
+        </p>
+      </Section>
+
+      {/* Architecture */}
+
+      <Section icon={Layers} title="System Architecture">
+
+        <div className="space-y-3">
+
+          {PIPELINE.map((step, index) => (
+            <div
+              key={step.title}
+              className="flex items-start gap-4
+              rounded-xl border border-slate-700 p-4"
+            >
+              <div className="flex h-10 w-10 shrink-0
+                items-center justify-center rounded-xl
+                bg-sky-500/10 font-bold text-sky-400"
+              >
+                {String(index + 1).padStart(2, "0")}
+              </div>
+
+              <div>
+                <h3 className="font-semibold text-white">
+                  {step.title}
+                </h3>
+
+                <p className="mt-2 text-sm text-slate-400">
+                  {step.description}
+                </p>
+              </div>
+            </div>
+          ))}
+
+        </div>
+      </Section>
+
+      {/* Risk Model */}
+
+      <Section
+        icon={Calculator}
+        title="Environmental Risk Scoring Model"
+      >
+        <p className="text-sm leading-relaxed text-slate-400">
+          Six environmental factors receive heuristic risk
+          scores between 0 and 100. Each score is multiplied
+          by its assigned weight.
+        </p>
+
+        <div className="rounded-xl border border-sky-500/20
+          bg-sky-500/5 p-5 text-center"
+        >
+          <p className="text-xs text-slate-400">
+            Weighted Risk Formula
+          </p>
+
+          <p className="mt-3 font-mono text-lg text-sky-400">
+            Risk = Σ (Factor Score × Weight)
+          </p>
+        </div>
+
+        <div className="space-y-4">
+          {RISK_WEIGHTS.map((factor) => (
+            <div key={factor.name}>
+
+              <div className="mb-2 flex justify-between text-sm">
+                <span className="text-slate-300">
+                  {factor.name}
+                </span>
+
+                <span className="font-semibold text-sky-400">
+                  {factor.weight}%
+                </span>
+              </div>
+
+              <div className="h-2.5 overflow-hidden
+                rounded-full bg-slate-800"
+              >
+                <div
+                  className="h-full rounded-full bg-sky-500"
+                  style={{ width: `${factor.weight}%` }}
+                />
+              </div>
+
+            </div>
+          ))}
+        </div>
+
+        <h3 className="font-semibold text-white">
+          Environmental Risk Categories
+        </h3>
+
+        <LevelGrid levels={RISK_LEVELS} />
+
+        <div className="rounded-xl border border-amber-500/20
+          bg-amber-500/5 p-4"
+        >
+          <h3 className="font-semibold text-amber-400">
+            Hazard Overrides
+          </h3>
+
+          <p className="mt-2 text-sm leading-relaxed text-slate-400">
+            Severe air pollution, extremely low visibility,
+            extreme apparent temperatures and high wind speeds
+            can increase the final risk score above its
+            weighted value.
+          </p>
+        </div>
+      </Section>
+
+      {/* Activity Model */}
+
+      <Section
+        icon={Activity}
+        title="Activity-Specific Suitability Model"
+      >
+        <p className="text-sm leading-relaxed text-slate-400">
+          Different activities have different environmental
+          sensitivities. Running places greater emphasis on
+          air quality, while travel places greater emphasis
+          on visibility.
+        </p>
+
+        <div className="rounded-xl border border-sky-500/20
+          bg-sky-500/5 p-5 text-center"
+        >
+          <p className="text-xs text-slate-400">
+            Base Suitability Formula
+          </p>
+
+          <p className="mt-3 font-mono text-lg text-sky-400">
+            Suitability = 100 − Weighted Activity Risk
+          </p>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[650px] text-sm">
+
+            <thead className="text-slate-400">
+              <tr className="border-b border-slate-700">
+                {[
+                  "Activity",
+                  "AQI",
+                  "Visibility",
+                  "Temperature",
+                  "Wind",
+                  "Precipitation",
+                  "Humidity"
+                ].map((heading) => (
+                  <th
+                    key={heading}
+                    className="px-3 py-4 text-left"
+                  >
+                    {heading}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+
+            <tbody>
+              {ACTIVITY_WEIGHTS.map((activity) => (
+                <tr
+                  key={activity.name}
+                  className="border-b border-slate-800"
+                >
+                  <td className="px-3 py-4 font-medium text-white">
+                    {activity.name}
+                  </td>
+
+                  {activity.weights.map((weight, index) => (
+                    <td
+                      key={index}
+                      className="px-3 py-4 text-sky-400"
+                    >
+                      {weight}%
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+
+          </table>
+        </div>
+
+        <h3 className="font-semibold text-white">
+          Suitability Categories
+        </h3>
+
+        <LevelGrid levels={SUITABILITY_LEVELS} />
+
+        <p className="text-sm leading-relaxed text-slate-400">
+          Additional restrictions may reduce suitability
+          scores when environmental conditions are unfavourable.
+          Missing required data produces an unknown result
+          rather than an artificially favourable score.
+        </p>
+      </Section>
+
+      {/* Comparison Model */}
+
+      <Section
+        icon={GitCompareArrows}
+        title="Location Comparison Methodology"
+      >
+        <p className="text-sm leading-relaxed text-slate-400">
+          Locations are compared using common valid forecast
+          timestamps to reduce inconsistencies in coverage.
+        </p>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+
+          {[
+            ["Average Suitability", "50%"],
+            ["Maximum Suitability", "30%"],
+            ["Recommended Hours Percentage", "20%"]
+          ].map(([name, weight]) => (
+            <div
+              key={name}
+              className="rounded-xl border border-slate-700 p-5"
+            >
+              <p className="text-3xl font-bold text-sky-400">
+                {weight}
+              </p>
+
+              <p className="mt-3 text-sm text-slate-400">
+                {name}
+              </p>
+            </div>
+          ))}
+
+        </div>
+
+        <p className="rounded-xl bg-slate-900/70 p-4
+          font-mono text-sm leading-relaxed text-sky-400"
+        >
+          Comparison Score = 0.50 × Average + 0.30 × Maximum
+          + 0.20 × Recommended Hours Percentage
+        </p>
+
+        <p className="text-xs text-slate-500">
+          Recommended hours include valid hours with suitability
+          scores of at least 60. Comparison scores are relative
+          ranking metrics, not individual activity safety scores.
+        </p>
+      </Section>
+
+      {/* AWS Integration */}
+
+      <Section icon={Bot} title="AWS Strands Agents Integration">
+
+        <div className="grid gap-4 sm:grid-cols-2">
+
+          {[
+            ["Agent Framework", "AWS Strands Agents SDK"],
+            ["Language Model", "Qwen3 1.7B"],
+            ["Model Runtime", "Ollama"],
+            ["Execution Environment", "Local"]
+          ].map(([label, value]) => (
+            <div
+              key={label}
+              className="rounded-xl bg-slate-900/70 p-4"
+            >
+              <p className="text-xs text-slate-400">
+                {label}
+              </p>
+
+              <p className="mt-2 font-semibold text-white">
+                {value}
+              </p>
+            </div>
+          ))}
+
+        </div>
+
+        <p className="text-sm leading-relaxed text-slate-400">
+          The AWS Strands Agents SDK orchestrates tool calls
+          to the environmental analytics backend. The local
+          language model interprets user questions and explains
+          the retrieved analytical results.
+        </p>
+
+        <h3 className="font-semibold text-white">
+          Available Agent Tools
+        </h3>
+
+        <div className="space-y-3">
+
+          {AWS_TOOLS.map((tool) => (
+            <div
+              key={tool.name}
+              className="rounded-xl border border-slate-700 p-4"
+            >
+              <p className="break-all font-mono text-sm text-sky-400">
+                {tool.name}
+              </p>
+
+              <p className="mt-2 text-sm text-slate-400">
+                {tool.description}
+              </p>
+            </div>
+          ))}
+
+        </div>
+
+        <a
+          href="https://strandsagents.com/"
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-2
+          text-sm text-sky-400 hover:underline"
+        >
+          AWS Strands Agents Documentation
+          <ExternalLink size={15} />
+        </a>
+
+        <p className="text-xs text-slate-500">
+          This implementation uses AWS open-source agent
+          technology locally. It does not require or claim
+          deployment on AWS cloud infrastructure.
+        </p>
+      </Section>
+
+      {/* Limitations */}
+
+      <Section icon={AlertTriangle} title="Responsible AI & Limitations">
+
+        <div className="space-y-3">
+
+          {[
+            "Risk and suitability models are heuristic and have not been scientifically or clinically validated.",
+            "Forecast accuracy depends on external environmental data providers.",
+            "US AQI is used consistently; it is not the Indian National AQI scale.",
+            "Daylight, personal health, road conditions and local hazards are not fully assessed.",
+            "Data completeness indicates field availability, not forecast accuracy.",
+            "AI-generated explanations may contain mistakes and should be checked against analytical results.",
+            "Recommended forecast windows do not represent recommended continuous activity durations.",
+            "The application does not replace official weather, health or emergency advisories."
+          ].map((item) => (
+            <div
+              key={item}
+              className="flex items-start gap-3
+              rounded-lg bg-slate-900/60 p-3"
+            >
+              <AlertTriangle
+                size={16}
+                className="mt-0.5 shrink-0 text-amber-400"
+              />
+
+              <p className="text-sm leading-relaxed text-slate-400">
+                {item}
+              </p>
+            </div>
+          ))}
+
+        </div>
+      </Section>
+
+      {/* Technology Stack */}
+
+      <Section icon={Layers} title="Technology Stack">
+
+        <div className="flex flex-wrap gap-3">
+
+          {[
+            "React",
+            "Vite",
+            "Tailwind CSS",
+            "Recharts",
+            "Python",
+            "FastAPI",
+            "Pandas",
+            "NumPy",
+            "Open-Meteo",
+            "AWS Strands Agents",
+            "Ollama",
+            "Qwen3",
+            "GitHub"
+          ].map((technology) => (
+            <span
+              key={technology}
+              className="rounded-lg border border-slate-700
+              bg-slate-900/70 px-4 py-2 text-sm text-slate-300"
+            >
+              {technology}
+            </span>
+          ))}
+
+        </div>
+      </Section>
+
+      <div className="glass-panel p-6 text-center">
+
+        <h2 className="text-xl font-bold text-white">
+          WinterShield AI
+        </h2>
+
+        <p className="mt-2 text-sm text-sky-400">
+          Team WinterByte
+        </p>
+
+        <p className="mt-2 text-xs text-slate-400">
+          AWS Winter Hacks 2026
+        </p>
+
+        <p className="mt-4 text-sm text-slate-400">
+          Explainable intelligence for informed winter decisions.
+        </p>
+
+      </div>
+
+    </section>
+  );
+}

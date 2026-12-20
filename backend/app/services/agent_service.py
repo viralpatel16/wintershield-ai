@@ -1,6 +1,9 @@
 import os
+import json
+import logging
+from threading import Lock
 
-from strands import Agent
+from strands import Agent, tool
 from strands.models.ollama import OllamaModel
 
 from app.services.agent_tools import (
@@ -10,112 +13,39 @@ from app.services.agent_tools import (
     compare_city_conditions
 )
 
+from app.services.agent_response import (
+    parse_request,
+    format_response
+)
+
+
+logger = logging.getLogger(__name__)
+
+
+AVAILABLE_TOOLS = {
+    "find_location": find_location,
+    "get_environment_conditions": get_environment_conditions,
+    "plan_activity": plan_activity,
+    "compare_city_conditions": compare_city_conditions
+}
+
 
 SYSTEM_PROMPT = """
-You are WinterShield AI, an environmental decision-support
-assistant powered by the AWS Strands Agents SDK.
+You are the WinterShield AI environmental agent.
 
-Your purpose is to help users understand winter environmental
-conditions and plan outdoor activities.
+The application has already validated the user request.
 
-Available activities:
-- walking
-- running
-- cycling
-- cricket
-- travel
+Call the fetch_verified_data tool exactly once.
 
-Available tools:
-- find_location
-- get_environment_conditions
-- plan_activity
-- compare_city_conditions
+Never invent environmental values or change the
+validated location, activity or forecast duration.
 
-MANDATORY RULES:
-
-1. Always use an appropriate tool before answering questions
-   about environmental conditions, activity recommendations
-   or city comparisons.
-
-2. Never invent temperature, AQI, visibility, risk scores,
-   suitability scores, forecast times or location rankings.
-
-3. Use the exact numerical values returned by tools.
-
-4. Clearly distinguish current environmental conditions
-   from future forecast conditions.
-
-5. Use US AQI categories.
-
-6. Never describe heuristic suitability scores as probabilities
-   or guarantees of safety.
-
-7. If a tool returns an error or missing data, explain that
-   the requested information could not be retrieved.
-
-8. Preserve important warnings returned by the tools.
-
-9. Do not confuse location comparison scores with activity
-   suitability scores.
-
-10. A favourable multi-hour forecast window does not mean
-    the user should perform an activity continuously.
-
-11. Daylight, road conditions, individual health and official
-    emergency warnings are not fully assessed.
-
-12. If a city is missing, ask the user for the city name.
-
-13. Respond in simple, concise language.
-
-14. Only answer questions related to WinterShield AI,
-    environmental conditions and supported activities.
-15. All wind speed values are in kilometres per hour (km/h).
-    Never label them as metres per second (m/s).
-
-16. Temperature values are in degrees Celsius.
-
-17. Visibility values are in kilometres.
-
-18. PM2.5 and PM10 values are in micrograms per cubic metre
-    (µg/m³).
-
-19. Forecast timestamps are in the location's local timezone.
-    For Asia/Kolkata, use IST (UTC+05:30).
-    Never assume timestamps are UTC.
-
-20. Preserve suitability categories exactly:
-    - Highly Suitable
-    - Suitable with Caution
-    - Less Suitable
-    - Not Recommended
-    - Unknown
-
-21. A recommendation percentage of 100% does not mean
-    conditions are ideal. Recommended hours may include
-    Suitable with Caution hours.
-
-22. A recommendation percentage of 0% means no evaluated
-    hours meet the recommendation threshold.
-
-23. Environmental risk scores and activity rankings from
-    forecast_snapshot refer to the next forecast hour,
-    not necessarily current conditions.
-
-24. Do not omit important warnings or invent missing values.
-RESPONSE FORMAT:
-
-- Location and activity
-- Relevant environmental conditions
-- Recommended time or comparison result
-- Suitability score and category
-- Important warnings
-
-Use only sections relevant to the question.
+After the tool finishes, acknowledge completion
+briefly and stop.
 """
 
 
-def create_agent():
+def create_agent(agent_tools):
 
     model = OllamaModel(
         host=os.getenv(
@@ -131,12 +61,7 @@ def create_agent():
     return Agent(
         model=model,
         system_prompt=SYSTEM_PROMPT,
-        tools=[
-            find_location,
-            get_environment_conditions,
-            plan_activity,
-            compare_city_conditions
-        ],
+        tools=agent_tools,
         callback_handler=None
     )
 
@@ -148,11 +73,9 @@ def ask_agent(message: str):
     if not message:
         raise ValueError("Message cannot be empty.")
 
-    agent = create_agent()
+    route, clarification = parse_request(message)
 
-    result = agent(message)
-
-    return {
+    response = {
         "project": "WinterShield AI",
         "framework": "AWS Strands Agents SDK",
         "model": os.getenv(
@@ -161,9 +84,93 @@ def ask_agent(message: str):
         ),
         "execution": "Local Ollama",
         "question": message,
-        "answer": str(result),
+        "answer": "",
         "disclaimer": (
-            "AI-generated explanations based on environmental "
-            "forecasts and heuristic decision-support models."
+            "Forecast-based environmental decision support "
+            "using heuristic models. Not a guarantee "
+            "of activity safety."
         )
     }
+
+    # Reject unrelated or incomplete requests.
+
+    if clarification:
+
+        response["answer"] = clarification
+        response["execution"] = "Local input guardrails"
+
+        return response
+
+    tool_name = route["tool"]
+    arguments = route["arguments"]
+
+    captured = {}
+    capture_lock = Lock()
+
+    @tool
+    def fetch_verified_data() -> str:
+        """
+        Execute the validated environmental request
+        using the WinterShield analytics tools.
+        """
+
+        with capture_lock:
+
+            if "payload" not in captured:
+
+                selected_tool = AVAILABLE_TOOLS[tool_name]
+
+                raw_result = selected_tool(
+                    **arguments
+                )
+
+                captured["payload"] = json.loads(
+                    raw_result
+                )
+
+        return "Verified environmental tool execution completed."
+
+    agent = create_agent(
+        [fetch_verified_data]
+    )
+
+    execution = "Local Ollama via AWS Strands"
+
+    try:
+
+        agent(
+            "Execute the validated "
+            f"{tool_name} request using "
+            "fetch_verified_data. Call the tool now."
+        )
+
+    except Exception:
+
+        logger.warning(
+            "Agent invocation failed; checking tool result",
+            exc_info=True
+        )
+
+    # Deterministic fallback if the model did not call the tool.
+
+    if "payload" not in captured:
+
+        agent.tool.fetch_verified_data()
+
+        execution = "AWS Strands direct tool fallback"
+
+    if "payload" not in captured:
+        raise RuntimeError(
+            "No verified tool result was obtained."
+        )
+
+    response["execution"] = execution
+
+    response["answer"] = format_response(
+        tool_name,
+        captured["payload"]
+    )
+
+    response["tool_used"] = tool_name
+
+    return response
