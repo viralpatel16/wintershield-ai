@@ -5,6 +5,8 @@ from mangum import Mangum
 from app.api.weather import router as weather_router
 from app.api.air_quality import router as air_quality_router
 from app.api.geocoding import router as geocoding_router
+from app.api.analytics import router as analytics_router
+from app.api.agent import router as agent_router
 
 app = FastAPI(
     title="WinterShield AI API",
@@ -53,6 +55,7 @@ def health_check():
 app.include_router(weather_router)
 app.include_router(air_quality_router)
 app.include_router(geocoding_router)
-
+app.include_router(analytics_router)
+app.include_router(agent_router)
 # AWS Lambda handler
 handler = Mangum(app, lifespan="off")
